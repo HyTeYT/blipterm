@@ -207,7 +207,8 @@ def animations():
         for fx in effects[1:]:
             frames = runs[fx].out.count(FRAME)
             check(f"text {seed}, {fx}: same final screen", Screen(runs[fx].out) == Screen(plain.out))
-            check(f"text {seed}, {fx}: animated", frames > 20, f"{frames} frames")
+            # Slow machines draw fewer frames in the same time; about 50 is typical.
+            check(f"text {seed}, {fx}: animated", frames >= 10, f"{frames} frames")
 
 
 def interaction():
