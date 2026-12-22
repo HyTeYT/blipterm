@@ -1,0 +1,16 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: make blipterm build/blipterm-asan
+      - run: python3 tests/run.py ./blipterm --retry
+      - run: python3 tests/run.py build/blipterm-asan --retry

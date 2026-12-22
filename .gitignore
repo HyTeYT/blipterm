@@ -1,0 +1,7 @@
+blipterm
+build/
+*.wav
+*.dSYM/
+__pycache__/
+.DS_Store
+.claude/settings.local.json
