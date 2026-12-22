@@ -8,7 +8,13 @@ It's one small C program with no dependencies. It runs your normal shell inside 
 
 ## Install
 
-Needs macOS and Apple's command line tools (`xcode-select --install`).
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install HyTeYT/tap/blipterm
+```
+
+Or from source, with Apple's command line tools (`xcode-select --install`):
 
 ```sh
 git clone https://github.com/HyTeYT/blipterm.git
