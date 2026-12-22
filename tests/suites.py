@@ -1,5 +1,6 @@
 """usage: suites.py BLIPTERM SUITE  (or use run.py to run them all)"""
 import collections, hashlib, shutil, signal, subprocess
+from concurrent.futures import ThreadPoolExecutor
 from harness import *
 
 ESC = "\x1b"
@@ -199,12 +200,14 @@ def animations():
         effects = ("off", "type", "decrypt", "scan", "glitch", "fade")
         runs = {fx: Session("--anim", fx, "--", "python3", source, seed) for fx in effects}
         plain = Session("python3", source, seed, direct=True)
-        for s in (*runs.values(), plain):
-            s.wait(20)
+        # Read them all at once: blipterm stops animating for a stalled terminal.
+        with ThreadPoolExecutor() as pool:
+            list(pool.map(lambda s: s.wait(20), (*runs.values(), plain)))
         check(f"text {seed}, off: exact bytes", runs["off"].out == plain.out)
         for fx in effects[1:]:
             frames = runs[fx].out.count(FRAME)
-            check(f"text {seed}, {fx}: same final screen", Screen(runs[fx].out) == Screen(plain.out) and frames > 20, f"{frames} frames")
+            check(f"text {seed}, {fx}: same final screen", Screen(runs[fx].out) == Screen(plain.out))
+            check(f"text {seed}, {fx}: animated", frames > 20, f"{frames} frames")
 
 
 def interaction():
@@ -235,7 +238,7 @@ def interaction():
     s.run(f"{QUOTED} anim off", 1)
     few0, many0 = timed("seq 1 40"), timed("seq 1 200000")
     s.run(f"{QUOTED} anim auto", 1.5)
-    check("added time is bounded", few - few0 < 1.3 and many - many0 < 1.3,
+    check("added time is bounded", few - few0 < 1.1 and many - many0 < 1.1,
           f"40 lines {few0:.2f} -> {few:.2f}s, 200000 lines {many0:.2f} -> {many:.2f}s")
     s.read(.4)
     s.run("seq 1 40", .12)

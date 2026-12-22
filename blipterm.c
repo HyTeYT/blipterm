@@ -910,9 +910,11 @@ static void anim_start(Anim fx, Color c, double dur) {
     A.base = scr.style;
     A.start = A.next = now();
 }
+static double budget;                              // seconds animation may still add
 static void anim_finish(void) {                    // the original line, over the last frame
     if (!A.on) return;
     A.on = false;
+    budget -= now() - A.start;                     // what it really took, not what was planned
     put("\r\033[0m", 5);
     put(A.base.s, (size_t)A.base.n);
     put(A.raw, (size_t)A.raw_n);
@@ -923,7 +925,7 @@ static void anim_finish(void) {                    // the original line, over th
 static uint8_t queue[131072];
 static size_t q_pos, q_len, q_plain;               // from q_plain on: don't animate
 #define BUDGET .8                                  // most seconds animation may add per command
-static double budget, budget_t;
+static double budget_t;
 static int screen_cols = 80;
 
 static void emit(const uint8_t *b, size_t n) { put(b, n); track(b, n); hear_output(b, n); }
@@ -947,7 +949,6 @@ static void pump(void) {
             for (size_t i = 0; i < left; i++) lines += b[i] == '\n';
             double dur = fmin(fmin(fmax(A.chars * .007, .09), .32), budget / lines);
             if (dur > .012) {
-                budget -= dur;
                 q_pos += n;
                 hear_output(b, n);                 // sound and motion start together
                 anim_start(anim_now(), color_now(), dur);
@@ -969,7 +970,7 @@ static double anim_tick(void) {
         double t = now();
         if (t < A.next) return A.next - t;
         double u = (t - A.start) / A.dur;
-        if (u < 1) { draw_frame(u); A.next = t + .016; continue; }
+        if (u < 1) { draw_frame(u); A.next = fmin(t + .016, A.start + A.dur); continue; }
         anim_finish();
         pump();
     }
