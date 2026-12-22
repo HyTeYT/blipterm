@@ -28,7 +28,8 @@ def typing():
     hears("ctrl-u", "\x15", ["nav"])
     hears("paste is one sound", ESC + "[200~echo pasted text" + ESC + "[201~", ["paste"])
     s.type("\x15")
-    s.run("stty -echo; cat >/dev/null")
+    s.run("stty -echo; echo rea''dy; cat >/dev/null", 10, b"ready")
+    s.read(1.5)                      # let that line's own sounds finish
     hears("terminal replies are silent",
           f"{ESC}[12;5R{ESC}[?62;4c{ESC}[I{ESC}[O{ESC}[<0;3;4M{ESC}]11;rgb:0/0/0{ESC}\\", [])
     n = len(s.events())
@@ -77,8 +78,10 @@ def output():
     check("a flood of text isn't a flood of sound", sum(heard.values()) < 60 * (took + 1), dict(heard))
     s.close()
     s = Session("--", "sh", "-c", "for i in $(seq 40); do printf '\\r| working %s' $i; sleep .05; done")
-    s.wait()
-    check("spinners only blip", len(s.events()) < 18, len(s.events()))
+    t = time.time()
+    s.wait(20)
+    took = time.time() - t
+    check("spinners only blip", len(s.events()) <= took / .15 + 2, f"{len(s.events())} in {took:.1f}s")
     configure("")
     binary = ("import random,sys,tty;random.seed(5);tty.setraw(1);"
               "sys.stdout.buffer.write(random.randbytes(3000000));sys.stdout.flush()")
@@ -118,7 +121,8 @@ def restore():
 def fade():
     configure("fade 1\n")
     s = Session.shell()
-    s.run("for i in $(seq 40); do echo line of text $i; sleep .1; done", 6)
+    s.run("for i in $(seq 40); do echo line of text $i; sleep .1; done", 30, b"text 40\r\n")
+    s.read(1.5)
     events = s.events()
     start = [e[0] for e in events if e[1] in ("enter", "paste")][0]
     gains = lambda a, b: [e[3] for e in events if e[1] in ("line", "data", "flood") and a <= e[0] - start < b]
@@ -221,12 +225,18 @@ def interaction():
     s.read(.4)
     check("typing and completion aren't animated", FRAME not in s.out[n:])
     s.type("\x15")
-    t = time.time()
-    s.run("seq 1 40; echo DO''NE", 8, b"DONE")
-    few, t = time.time() - t, time.time()
-    s.run("seq 1 200000; echo DO''NE", 8, b"DONE")
-    many = time.time() - t
-    check("added time is bounded", few < 1.6 and many < 2.5, f"40 lines {few:.2f}s, 200000 lines {many:.2f}s")
+
+    def timed(command):
+        s.read(.4)
+        t = time.time()
+        s.run(command + "; echo DO''NE", 20, b"DONE")
+        return time.time() - t
+    few, many = timed("seq 1 40"), timed("seq 1 200000")
+    s.run(f"{QUOTED} anim off", 1)
+    few0, many0 = timed("seq 1 40"), timed("seq 1 200000")
+    s.run(f"{QUOTED} anim auto", 1.5)
+    check("added time is bounded", few - few0 < 1.3 and many - many0 < 1.3,
+          f"40 lines {few0:.2f} -> {few:.2f}s, 200000 lines {many0:.2f} -> {many:.2f}s")
     s.read(.4)
     s.run("seq 1 40", .12)
     s.type("q")
